@@ -2,7 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>صانع خطط النشاط الطلابي</title>
+<meta name="robots" content="noindex">
+<title>صانع خطط النشاط (تجريبي)</title>
+<meta name="claude:search" content="أداة تجريبية لعمل خطط النشاط الطلابي للفصلين الدراسيين. يختار رائد النشاط المدرسة والصف والشعبة والمعلم وأيام النشاط والمناسبات والبرامج، والأداة توزع الحصص على الأسابيع وتطلع الخطة PDF في صفحة عرضية واحدة على شكل بطاقات أسبوعية.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
 <style>
@@ -38,7 +40,7 @@ main{display:grid;grid-template-columns:430px minmax(0,1fr);align-items:start}
 @media(max-width:999px){main{grid-template-columns:minmax(0,1fr)}#panel{border:0;padding-bottom:20px}}
 </style>
 <header>
-<div><h1>صانع خطط النشاط</h1><p>مجمع أبو بكر الصديق التعليمي</p></div>
+<div><h1>صانع خطط النشاط</h1><p>نسخة تجريبية</p></div>
 <div class="row"><button data-a="undo" id="undo">تراجع</button><button data-a="plans" id="plansBtn">خططي</button><button data-a="sheet" id="sheetBtn">ورقة المتابعة</button><button class="new" data-a="new" id="newBtn">خطة جديدة</button></div>
 </header>
 <main>
@@ -90,6 +92,7 @@ main{display:grid;grid-template-columns:430px minmax(0,1fr);align-items:start}
 dialog{border:0;border-radius:12px;padding:20px;width:min(560px,calc(100vw - 24px));max-height:88vh;overflow:auto;color:var(--ink)}
 dialog::backdrop{background:rgba(16,28,48,.55)}
 dialog h2{font-size:21px;font-weight:800;color:var(--navy);margin-bottom:10px}
+#mK [aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
 .opt{display:flex;gap:10px;align-items:center;width:100%;text-align:start;margin-bottom:6px}
 .go.wa{background:#0b6b3a;justify-content:center}
 .go{display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;text-decoration:none}
@@ -98,7 +101,7 @@ dialog h2{font-size:21px;font-weight:800;color:var(--navy);margin-bottom:10px}
 #toast:empty{display:none}
 </style>
 <section id="view" aria-label="الخطة">
-<div id="bar"><div class="cnt" id="cnt"></div><button data-a="copy" id="copyBtn">انسخها لشعبة ثانية</button><button data-a="msg" id="msgBtn">رسالة المعلم</button><button data-a="cards" id="cardsBtn">بطاقات التنفيذ</button><button data-a="preview" id="pvBtn">معاينة الصفحة</button><button class="main" data-a="pdf" id="pdfBtn">تنزيل PDF</button></div>
+<div id="bar"><div class="cnt" id="cnt"></div><button data-a="copy" id="copyBtn">انسخها لشعبة ثانية</button><button data-a="msg" id="msgBtn">رسالة المعلم</button><button data-a="cards" id="cardsBtn">بطاقات التنفيذ</button><button data-a="preview" id="pvBtn">معاينة الصفحة</button><button data-a="send" id="sendBtn">إرسال الخطة PDF</button><button class="main" data-a="pdf" id="pdfBtn">تنزيل PDF</button></div>
 <div id="warnBox" aria-live="polite"></div>
 <div id="clrs"></div><div id="ban"><p id="ttl"></p><p id="sub"></p></div>
 <div id="cards"></div><div class="row" id="leg"></div>
@@ -258,6 +261,7 @@ const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));canStore=true}
 const norm=o=>{Object.values(o||{}).forEach(c=>{if(!Array.isArray(c.ps)){c.ps=c.two?(c.p?[c.p,c.p+1]:[0,0]):[c.p||0];delete c.p;delete c.two}});return o};
 const upg=d=>{d.plans.forEach(p=>norm(p.days));Object.values(d.days=d.days||{}).forEach(norm);return d};
 const ORD=['','الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة'];
+const WORD=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر','السابع عشر','الثامن عشر'];
 upg(db);
 const school=p=>db.schools.find(s=>s.id===p.school)||db.schools[0];
 const stage=p=>{const t=school(p).type;if(t!=='primary')return t==='middle'?'mid':'high';const i=GR.primary.indexOf(p.grade);return i>=0&&i<3?'low':'up'};
@@ -406,16 +410,25 @@ const upload=async files=>{const got=[];let bad=0;for(const f of files){try{cons
 /* ---------- ورقة المتابعة ورسالة المعلم ---------- */
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const nowWeek=t=>{const i=WK[t].findIndex(w=>iso(Date.parse(w[4])+DAY)>=today());return i<0?WK[t].length-1:i};
-const weekSel=(id,t,v,f=gs)=>`<div style="flex:1 1 200px"><label for="${id}">الأسبوع</label><select id="${id}">${WK[t].map((w,i)=>`<option value="${i}" ${i===v?'selected':''}>الأسبوع ${i+1}: ${f(w[0])} إلى ${f(w[4])}</option>`).join('')}</select></div>`;
+const weekSel=(id,t,v,f=gs,n=i=>i+1)=>`<div style="flex:1 1 200px"><label for="${id}">الأسبوع</label><select id="${id}">${WK[t].map((w,i)=>`<option value="${i}" ${i===v?'selected':''}>الأسبوع ${n(i)}: ${f(w[0])} إلى ${f(w[4])}</option>`).join('')}</select></div>`;
 const text=w=>{const g=[];compute(P).S.filter(x=>x.w===w&&x.it).forEach(x=>{const z=g[g.length-1];if(z&&z.date===x.date&&z.n===x.it.name){if(x.period)z.ps.push(x.period)}else g.push({date:x.date,d:x.d,n:x.it.name,ps:x.period?[x.period]:[]})});
- return`السلام عليكم${P.teacher?' أستاذ '+P.teacher:''}\n\n${g.length?`أنشطة الأسبوع ${w+1} لصف ${name(P)}:\n${g.map(x=>`• ${DOW[x.d]} ${hl(x.date,1)}${x.ps.length?'، الحصة '+x.ps.map(n=>ORD[n]).join(' و'):''}: ${x.n}`).join('\n')}`:`ما فيه نشاط لصف ${name(P)} في الأسبوع ${w+1}.`}\n\nشاكر لك تعاونك.`};
-const msgDlg=()=>{const w=nowWeek(P.term);$('dlg').innerHTML=`<div class="row" style="justify-content:space-between"><h2>رسالة المعلم</h2><button data-a="close">إغلاق</button></div>${weekSel('mW',P.term,w,hl)}<label for="mT" style="margin-top:12px">الرسالة، وتقدر تعدلها قبل الإرسال</label><textarea id="mT" rows="11" style="width:100%;font:inherit;line-height:1.6;border:1px solid #8a97a8;border-radius:8px;padding:10px;resize:vertical">${esc(text(w))}</textarea><div class="row" style="margin-top:10px"><a class="go wa" id="mWa" data-a="mwa" href="https://wa.me/" target="_blank" rel="noopener" style="flex:2 1 200px">إرسال واتساب</a><button data-a="mcopy" style="flex:1 1 130px">نسخ الرسالة</button></div>`;$('dlg').showModal()};
+ const W='الأسبوع '+WORD[w],C='للصف '+name(P),L=g.map(x=>`• ${DOW[x.d]} ${hl(x.date,1)}${x.ps.length?'، الحصة '+x.ps.map(n=>ORD[n]).join(' و'):''}: ${x.n}`).join('\n'),none=`لا توجد أنشطة مجدولة ${C} في ${W}.`;
+ return letter({
+  week:g.length?`نفيدكم بأنشطة ${W} ${C}:\n${L}\n\nشاكرين لكم كريم تعاونكم.`:`${none}\n\nشاكرين لكم كريم تعاونكم.`,
+  cheer:`نثمّن جهودكم المخلصة مع أبنائنا الطلاب، فحضوركم معهم يصنع أثرًا جميلًا يبقى في نفوسهم.${g.length?`\n\nويسعدنا أن نضع بين أيديكم أنشطة ${W} ${C}:\n${L}`:''}\n\nسائلين الله لكم دوام التوفيق.`,
+  remind:g.length?`نودّ تذكيركم بأنشطة ${W} ${C}:\n${L}\n\nويسعدنا توفير ما تحتاجونه من تجهيزات.`:`${none}\n\nويسعدنا التواصل معكم متى احتجتم.`,
+  thanks:`نتقدم لكم بخالص الشكر والتقدير على ${g.length?`تنفيذ أنشطة ${W} ${C}`:`جهودكم في برامج النشاط ${C}`}. وقد كان لعنايتكم وحسن متابعتكم أثر طيب في تفاعل الطلاب.\n\nسائلين الله لكم دوام التوفيق.`,
+  proof:`نأمل منكم التكرم بعد تنفيذ أنشطة ${W} ${C} بإكمال بطاقة التنفيذ وإرفاق الشواهد عبر رابط البطاقة.\n\nشاكرين لكم حرصكم وكريم تعاونكم.`}[MK])};
+let MK='week';
+const KIND={week:'أنشطة الأسبوع',cheer:'تحفيزية',remind:'تذكير',thanks:'شكر',proof:'طلب الشواهد'};
+const letter=b=>`السلام عليكم ورحمة الله وبركاته\n\n${P.teacher?'الأستاذ الفاضل / '+P.teacher:'الأستاذ الفاضل'}\n\n${b}\n\nرائد النشاط${db.leader?': '+db.leader:''}`;
+const msgDlg=()=>{const w=nowWeek(P.term);MK='week';$('dlg').innerHTML=`<div class="row" style="justify-content:space-between"><h2>رسالة المعلم</h2><button data-a="close">إغلاق</button></div>${weekSel('mW',P.term,w,hl,i=>WORD[i])}<p style="margin:12px 0 4px;color:var(--soft);font-size:15px">نوع الرسالة</p><div class="row" id="mK" style="gap:8px">${Object.keys(KIND).map(k=>`<button data-a="mk" data-v="${k}" aria-pressed="${k===MK}">${KIND[k]}</button>`).join('')}</div><label for="mT" style="margin-top:12px">الرسالة، وتقدر تعدلها قبل الإرسال</label><textarea id="mT" rows="11" style="width:100%;font:inherit;line-height:1.6;border:1px solid #8a97a8;border-radius:8px;padding:10px;resize:vertical">${esc(text(w))}</textarea><div class="row" style="margin-top:10px"><a class="go wa" id="mWa" data-a="mwa" href="https://wa.me/" target="_blank" rel="noopener" style="flex:2 1 200px">إرسال واتساب</a><button data-a="mcopy" style="flex:1 1 130px">نسخ الرسالة</button></div>`;$('dlg').showModal()};
 /* بطاقة التنفيذ: رابط يفتح موقع البطاقة وهي معبّأة. البيانات بعد # فلا تُرسل لأي خادم */
-const CARD='https://activity-card-tau.vercel.app/plan#';
+const CARD='https://activity-card-tajribi.vercel.app/plan#';
 const CNAME={'حكايات مرئية (أنمي استديو)':'حكايات مرئية (إنمي ستديو)','اليوم العالمي لذوي الاعاقة':'اليوم العالمي لذوي الإعاقة'};
 const progs=()=>{const m=new Map();compute(P).S.filter(x=>x.it).forEach(x=>{const z=m.get(x.it.name);if(z){z.n++;z.b=x}else m.set(x.it.name,{name:x.it.name,dom:x.it.dom,n:1,a:x,b:x})});return[...m.values()]};
 const cardUrl=o=>{const dom=o.dom==='occasions'?'الأيام والمناسبات':o.dom==='other'?'':DOM[o.dom][0],u=new TextEncoder().encode(JSON.stringify([1,P.id,CNAME[o.name]||o.name,dom,o.n,P.term,name(P),P.teacher,o.a.date,o.a.w+1,o.b.date,o.b.w+1]));let b='';u.forEach(c=>b+=String.fromCharCode(c));return CARD+btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
-const cardMsg=o=>`السلام عليكم${P.teacher?' أستاذ '+P.teacher:''}\n\nهذي بطاقة تنفيذ «${o.name}» لصف ${name(P)}، معبّأة وجاهزة. افتح الرابط بعد ما تخلص حصص البرنامج، وأكمل عدد الطلاب والتوقيع والشواهد:\n\n${cardUrl(o)}\n\nشاكر لك تعاونك.`;
+const cardMsg=o=>letter(`نرفق لكم بطاقة تنفيذ «${o.name}» للصف ${name(P)}، وقد عُبّئت بياناتها مسبقًا. نأمل بعد إتمام حصص البرنامج التكرم بفتح الرابط وإكمال عدد الطلاب والتوقيع والشواهد:\n\n${cardUrl(o)}\n\nشاكرين لكم كريم تعاونكم.`);
 const cardsDlg=()=>{const L=progs();$('dlg').innerHTML=`<div class="row" style="justify-content:space-between"><h2>بطاقات التنفيذ</h2><button data-a="close">إغلاق</button></div><p style="color:var(--soft);margin-bottom:6px">بطاقة لكل برنامج، معبّأة من الخطة. افتحها أنت، أو أرسلها للمعلم بالواتساب يكملها.</p>${P.teacher?'':'<p style="background:#fde9dc;color:#6e2f0a;border-radius:8px;padding:9px 12px;margin:8px 0">اختر المعلم أول عشان ينكتب اسمه في البطاقة.</p>'}${L.length?L.map((o,i)=>`<div class="pl"><div class="row" style="flex-wrap:nowrap;align-items:flex-start">${sq(col(o.dom)).replace('class="sq" style="','class="sq" style="margin-top:6px;')}<span style="flex:1"><b>${esc(o.name)}</b><br><span style="color:var(--soft);font-size:15px">${ses(o.n)} · من ${gs(o.a.date)} (الأسبوع ${o.a.w+1}) إلى ${gs(o.b.date)} (الأسبوع ${o.b.w+1})</span></span></div><div class="row" style="margin-top:6px"><a class="go" href="${esc(cardUrl(o))}" target="_blank" rel="noopener">افتح البطاقة</a><button data-a="clink" data-v="${i}">نسخ الرسالة</button><a class="go wa" href="${esc(wa(cardMsg(o)))}" target="_blank" rel="noopener">إرسال واتساب</a></div></div>`).join(''):'<p>ضيف برامج أو مناسبات للخطة أول، وتطلع بطاقاتها هنا.</p>'}`;$('dlg')._c=L;if(!$('dlg').open)$('dlg').showModal()};
 const F0={t:2,w:0,s:''};
 const rowsOf=()=>db.plans.filter(p=>p.term===F0.t&&(!F0.s||p.school===F0.s)).flatMap(p=>compute(p).S.filter(x=>x.w===F0.w&&x.it).map(x=>({d:x.d,date:x.date,p:x.period,cls:name(p),sch:school(p).name,t:p.teacher,n:x.it.name,c:col(x.it.dom)}))).sort((a,b)=>a.d-b.d||(a.p||9)-(b.p||9)||a.sch.localeCompare(b.sch,'ar')||a.cls.localeCompare(b.cls,'ar'));
@@ -430,6 +443,7 @@ const sheetDlg=()=>{const L=rowsOf();let cur=-1;const ns=db.plans.filter(p=>p.te
 const save=async(blob,filename)=>{if(dl){try{await dl.save({filename,data:blob});toast('جاهز: '+filename)}catch(e){toast('ما تم التنزيل. جرب مرة ثانية ووافق على رسالة الحفظ.')}return}
  if(window.claude?.use){toast('التنزيل غير متاح هنا حالياً. افتح الصفحة في نافذة كاملة وجرب.');return}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};
+const planFile=()=>clean(`خطة النشاط ${P.grade} ${P.section} ${P.teacher}`)+'.pdf';
 const clean=s=>s.replace(/[^\p{L}\p{N} _-]/gu,' ').replace(/\s+/g,' ').trim();
 
 /* ---------- النوافذ ---------- */
@@ -474,10 +488,12 @@ const A={
  gcustom(){const n=$('gN').value.trim(),d=$('gD').value,c=num('gC',60);if(!n){toast('اكتب اسم البرنامج');return}change(()=>P.prog.push({name:n,dom:d,n:c,own:1}))},
  suggest(){let n=0;change(()=>n=suggest());toast(n?'عبيت الباقي. إذا ما ناسبك اضغط تراجع.':'ما فيه برنامج يناسب الباقي. زد حصص برنامج موجود.')},
  cell:cellDlg,set(v){const o=$('dlg')._l[v];setCell({name:o.name,dom:o.dom})},setText(){const n=$('cN').value.trim();if(n)setCell({name:n,dom:'other'})},setEmpty(){setCell({empty:1})},setOff(){setCell({off:1})},setAuto(){setCell(null)},
- msg:msgDlg,mwa(){$('mWa').href=wa($('mT').value)},async mcopy(){const t=$('mT');try{await navigator.clipboard.writeText(t.value);$('dlg').close();toast('انتسخت. الصقها في الواتساب.')}catch(e){t.focus();t.select();toast('حددت لك النص، اضغط نسخ من قائمة الجهاز.')}},
+ msg:msgDlg,mk(v){MK=v;$('mK').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));$('mT').value=text(+$('mW').value)},mwa(){$('mWa').href=wa($('mT').value)},async mcopy(){const t=$('mT');try{await navigator.clipboard.writeText(t.value);$('dlg').close();toast('انتسخت. الصقها في الواتساب.')}catch(e){t.focus();t.select();toast('حددت لك النص، اضغط نسخ من قائمة الجهاز.')}},
  cards:cardsDlg,async clink(v){const o=$('dlg')._c[v],t=cardMsg(o);try{await navigator.clipboard.writeText(t);toast('انتسخت الرسالة مع الرابط. الصقها في الواتساب.')}catch(e){$('dlg').innerHTML=`<div class="row" style="justify-content:space-between"><h2>انسخ الرسالة</h2><button data-a="cards">رجوع</button></div><textarea id="cT" rows="12" style="width:100%;font:inherit;border:1px solid #8a97a8;border-radius:8px;padding:10px">${esc(t)}</textarea>`;$('cT').select()}},
  sheet(){F0.t=P.term;F0.w=nowWeek(P.term);sheetDlg()},fterm(v){F0.t=+v;F0.w=nowWeek(F0.t);sheetDlg()},sheetPdf(){save(build(sheetPages(),595.28,841.89),`ورقة المتابعة الأسبوع ${F0.w+1}.pdf`)},
- pdf(){save(pdf([P]),clean(`خطة النشاط ${P.grade} ${P.section} ${P.teacher}`)+'.pdf')},
+ pdf(){save(pdf([P]),planFile())},
+ async send(){const b=pdf([P]),n=planFile(),f=new File([b],n,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]}))try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}
+  toast('المشاركة ما اشتغلت هنا. بينزل لك الملف وترسله من الواتساب.');save(b,n)},
  pdf1(v){const p=db.plans.find(x=>x.id===v);save(pdf([p]),clean(`خطة النشاط ${p.grade} ${p.section} ${p.teacher}`)+'.pdf')},
  pdfAll(){save(pdf(db.plans),'خطط النشاط.pdf')},
  open(v){openPlan(db.plans.find(p=>p.id===v));store();draw();$('dlg').close();scrollTo(0,0)},
